@@ -951,6 +951,7 @@ function fillAds(all) { $$(all ? "[data-ad]" : "[data-ad]:not([data-filled])").f
 const PRO = Object.assign({ PRICE_MONTHLY: "$1.99", PRICE_YEARLY: "$19.90", PRICE_LIFETIME: "$39.99", MONTHLY_URL: "", YEARLY_URL: "", LIFETIME_URL: "", STORE_ID: "", PRODUCT_IDS: [], LICENSE_API: "https://api.lemonsqueezy.com/v1/licenses" }, cfg.PRO || {});
 let lic = store.get(LKEY, null);
 function isPro() { return !!(lic && lic.ok); }
+// owner mode: switched on and off by the owner's sign-in (js/account.js)
 async function licCall(action, params) {
   const r = await fetch(`${PRO.LICENSE_API.replace(/\/$/, "")}/${action}`, { method: "POST", headers: { Accept: "application/json" }, body: new URLSearchParams(params) });
   return r.json().catch(() => ({}));
@@ -966,6 +967,7 @@ async function activatePro(key) {
   store.set(LKEY, lic); applyPro();
 }
 async function revalidatePro(force) {
+  if (lic && lic.owner) return; // owner: Pro without a key
   if (lic && lic.owner) return; // owner's own browser: Pro without a Lemon Squeezy key
   if (!lic || (!force && Date.now() - lic.checked < 3 * 864e5)) return;
   try {
@@ -979,6 +981,10 @@ async function removePro() {
   if (lic?.instance) { try { await licCall("deactivate", { license_key: lic.key, instance_id: lic.instance }); } catch {} }
   lic = null; store.set(LKEY, null); applyPro(); renderProModal(); toast("Pro removed from this browser");
 }
+addEventListener("honey:owner", e => {
+  if (e.detail && !(lic && lic.ok && !lic.owner)) { lic = { owner: true, ok: true, plan: "Owner", checked: Date.now() }; store.set(LKEY, lic); applyPro(); }
+  else if (!e.detail && lic && lic.owner) { lic = null; store.set(LKEY, null); applyPro(); }
+});
 function applyPro() {
   const p = isPro();
   document.body.classList.toggle("is-pro", p);
