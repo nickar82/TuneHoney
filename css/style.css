@@ -744,3 +744,4 @@ a.topres:hover{background:rgba(255,255,255,.09)}
 .tlyr:hover{opacity:1;border-color:#ffd400;color:#ffd400}
 .tracks.compact .tlyr{display:none}
 .h2sm{font-size:1.05rem;margin-top:16px}
+.gwide .tracks{max-height:none;overflow:visible}

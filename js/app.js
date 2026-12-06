@@ -492,7 +492,7 @@ async function browse(reset) {
         // otherwise the most popular of the first song and the first artist
         const exA = artists.find(a => nrm(a.name) === qn), exT = tracks.find(t => nrm(t.title_short || t.title) === qn), exL = albums.find(x => nrm(x.title.replace(/\s*[\(\[].*$/, "")) === qn);
         let top = exA && (!exT || exA.nb_fan > 20000 || nrm(exT.artist?.name) === qn) ? { k: "artist", v: exA }
-          : exL && (exL.record_type || "album") === "album" && albums.indexOf(exL) < 3 ? { k: "album", v: exL }
+          : exL && (exL.record_type || "album") === "album" && albums.indexOf(exL) < 3 && !tracks.some(t => nrm(t.title_short || t.title) === qn && t.artist?.id === exL.artist?.id && t.album?.id !== exL.id) ? { k: "album", v: exL }
           : exT ? { k: "song", v: exT } : exL ? { k: "album", v: exL }
           : tracks[0] && (!artists[0] || (tracks[0].rank || 0) > 300000) ? { k: "song", v: tracks[0] } : artists[0] ? { k: "artist", v: artists[0] } : albums[0] ? { k: "album", v: albums[0] } : null;
         const topHtml = !top ? "" : top.k === "artist"
