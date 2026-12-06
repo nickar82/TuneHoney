@@ -18,6 +18,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": 
 // Deezer pictures: we keep only the picture's id (md5) and ask the CDN for the size we need
 const IMG = (md5, size = 500, type = "cover") => !md5 ? "" : /^https?:/.test(md5) ? md5 : `https://e-cdns-images.dzcdn.net/images/${type}/${md5}/${size}x${size}-000000-80-0-0.jpg`;
 const AIMG = (md5, size = 500) => IMG(md5, size, "artist");
+const apic = (a, size = 500) => a.md5_image ? AIMG(a.md5_image, size) : (size > 500 ? a.picture_xl : size > 250 ? a.picture_big : a.picture_medium) || a.picture || "";
 const year = d => (d || "").slice(0, 4);
 const pad = n => String(n).padStart(2, "0");
 const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -131,9 +132,12 @@ async function mb(path) {
 async function wikiSummary(query, mustInclude) {
   const key = "wk:" + query; if (cache.has(key)) return cache.get(key);
   const pr = (async () => {
-    const s = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json&origin=*`).then(r => r.json());
+    const s = await fetch(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=6&format=json&origin=*`).then(r => r.json());
     const norm = x => String(x || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
-    const hit = (s.query?.search || []).find(h => !mustInclude || norm(h.title).includes(norm(mustInclude)));
+    const hits = s.query?.search || [], want = norm(mustInclude), kind = /\((band|musician|singer|rapper|group|duo|album|ep|soundtrack|[a-z ]*album|[a-z ]*band|[a-z ]*musician|[a-z ]*singer)\)/i;
+    const hit = !mustInclude ? hits[0]
+      : hits.find(h => norm(h.title.replace(/\s*\(.*\)$/, "")) === want && (!/\(/.test(h.title) || kind.test(h.title)))
+        || hits.find(h => norm(h.title).startsWith(want) && kind.test(h.title));
     if (!hit) return null;
     const p = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(hit.title.replace(/ /g, "_"))}`).then(r => r.ok ? r.json() : null);
     return p && p.type !== "disambiguation" && p.extract ? { title: p.title, text: p.extract, url: p.content_urls?.desktop?.page } : null;
@@ -216,7 +220,7 @@ function card(m, rmList) {
 }
 // an artist as a round photo (search results, similar artists, credits)
 function artistCard(x, sub) {
-  return `<a class="person artist" href="#artist/${x.id}"><div class="ph">${x.md5_image || x.picture_medium ? `<img src="${esc(x.md5_image ? AIMG(x.md5_image, 250) : x.picture_medium)}" alt="" loading="lazy">` : `<span class="initial">${esc((x.name || "?")[0])}</span>`}</div><div class="t"><b>${esc(x.name)}</b><small>${sub ?? (x.nb_fan ? fmtNum(x.nb_fan) + " fans" : "")}</small></div></a>`;
+  return `<a class="person artist" href="#artist/${x.id}"><div class="ph">${apic(x, 250) ? `<img src="${esc(apic(x, 250))}" alt="" loading="lazy">` : `<span class="initial">${esc((x.name || "?")[0])}</span>`}</div><div class="t"><b>${esc(x.name)}</b><small>${sub ?? (x.nb_fan ? fmtNum(x.nb_fan) + " fans" : "")}</small></div></a>`;
 }
 const skeletons = n => Array.from({ length: n }, () => `<div><div class="skel"></div></div>`).join("");
 const errBox = e => `<div class="empty">${e && e.status === 404 ? "Not found on Deezer." : e && e.status === 429 ? "Too many requests right now. Wait a few seconds and try again." : "Couldn't load music right now. Check your internet connection and try again."}</div>`;
@@ -241,7 +245,7 @@ function trackRows(tracks, opts = {}) {
     if (opts.discs && t.disk && t.disk !== disc) { disc = t.disk; if (opts.discs > 1) h = `<li class="disc">Disc ${disc}</li>`; }
     return h + `<li data-i="${i}"><button class="tplay" data-play="${i}" ${t.prev ? "" : "disabled"} aria-label="Play preview of ${esc(t.t)}">${ICON.play}</button>
       ${opts.num ? `<span class="tno">${t.no || i + 1}</span>` : opts.covers && t.p ? `<img class="tcov" src="${esc(IMG(t.p, 56))}" alt="" loading="lazy">` : ""}
-      <span class="tn">${esc(t.t)}${t.v ? ` <small class="tv">${esc(t.v)}</small>` : ""}${t.x ? ` <span class="ex sm" title="Explicit">E</span>` : ""}<small>${opts.noArtist ? "" : `<a href="#artist/${t.aid}">${esc(t.a)}</a>`}${opts.albums && t.alid ? `${opts.noArtist ? "" : " · "}<a href="#album/${t.alid}">${esc(t.al)}</a>` : ""}${t.feat ? ` · with ${esc(t.feat)}` : ""}</small></span>
+      <span class="tn"><span>${esc(t.t)}${t.v ? ` <small class="tv">${esc(t.v)}</small>` : ""}${t.x ? ` <span class="ex sm" title="Explicit">E</span>` : ""}</span><small>${opts.noArtist ? "" : `<a href="#artist/${t.aid}">${esc(t.a)}</a>`}${opts.albums && t.alid ? `${opts.noArtist ? "" : " · "}<a href="#album/${t.alid}">${esc(t.al)}</a>` : ""}${t.feat ? ` · with ${esc(t.feat)}` : ""}</small></span>
       <span class="tt">${mmss(t.d)}</span>
       <button class="theart" data-heart="${i}" aria-pressed="${hearted(t.id)}" aria-label="Save song" title="Save to my songs">${ICON.heart}</button></li>`;
   }).join("")}</ol>`;
@@ -742,7 +746,7 @@ async function showAlbum(id) {
     if (fy && yr && +fy < +yr) { const o = $("#origYear"); o.hidden = false; o.textContent = `First released ${fy}`; }
     $("#dykBox").innerHTML = dykSection(m);
   }).catch(() => {});
-  wikiSummary(`${ttl} ${art.name} album`, ttl.replace(/\s*[\(\[].*$/, "")).then(w => {
+  wikiSummary(`${ttl.replace(/\s*[\(\[].*$/, "")} ${art.name} album`, ttl.replace(/\s*[\(\[].*$/, "")).then(w => {
     if (!live() || !w) return;
     const txt = w.text.length > 520 ? w.text.slice(0, 520).replace(/\s+\S*$/, "") + "…" : w.text;
     $("#ovw").innerHTML = `<p>${esc(txt)}</p>`;
@@ -784,9 +788,9 @@ async function showArtist(id) {
   curMovie = a; a._code = "a:" + a.id;
   document.title = `${a.name} · TuneHoney`;
   pg.innerHTML = `
-  <section class="mhero artist-hero">${a.md5_image ? `<img class="bd" src="${esc(AIMG(a.md5_image, 1000))}" alt="">` : ""}
+  <section class="mhero artist-hero">${apic(a, 1000) ? `<img class="bd" src="${esc(apic(a, 1000))}" alt="">` : ""}
     <div class="in">
-      <div class="poster round">${a.md5_image ? `<img src="${esc(AIMG(a.md5_image, 500))}" alt="${esc(a.name)}">` : `<div class="noimg">${esc(a.name)}</div>`}</div>
+      <div class="poster round">${apic(a) ? `<img src="${esc(apic(a))}" alt="${esc(a.name)}">` : `<div class="noimg">${esc(a.name)}</div>`}</div>
       <div>
         <a class="back" href="#">‹ Back to all music</a>
         <p class="kind">Artist</p>
@@ -828,7 +832,7 @@ async function showArtist(id) {
     draw(); artistProgress(a);
   });
   soft(dz(`/artist/${a.id}/related`, { limit: 16 })).then(d => { if (!live()) return; const r = list(d); if (r.length) { $("#simRow").innerHTML = r.map(x => artistCard(x)).join(""); $("#simSec").hidden = false; } });
-  wikiSummary(`${a.name} musician band`, a.name).then(w => {
+  wikiSummary(`${a.name} band OR musician OR singer OR rapper`, a.name).then(w => {
     if (!live() || !w || !/(band|singer|musician|rapper|dj|group|composer|producer|songwriter|duo|orchestra|artist|vocalist|guitarist|pianist)/i.test(w.text)) return;
     const txt = w.text.length > 480 ? w.text.slice(0, 480).replace(/\s+\S*$/, "") + "…" : w.text;
     $("#ovw").innerHTML = `<p>${esc(txt)}</p>`;
@@ -851,7 +855,7 @@ document.addEventListener("click", e => {
   if (!isPro()) return openPro("Following artists is part of TuneHoney Pro.");
   const code = b.dataset.follow, a = curMovie;
   if (db.people[code]) { delete db.people[code]; toast("Unfollowed"); }
-  else if (a && a._code === code) { db.people[code] = { name: a.name, img: a.md5_image, n: a.nb_album, fans: a.nb_fan, at: Date.now() }; toast(`Following ${a.name}`); }
+  else if (a && a._code === code) { db.people[code] = { name: a.name, img: a.md5_image || a.picture_medium, n: a.nb_album, fans: a.nb_fan, at: Date.now() }; toast(`Following ${a.name}`); }
   saveDb();
   const w = $("#followWrap"); if (w && a && a._code === code) w.innerHTML = followBtn(a);
   if (!$("#home").hidden) renderList();
