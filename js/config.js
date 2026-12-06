@@ -18,17 +18,16 @@ window.TUNEHONEY_CONFIG = {
     }
   },
 
-  // ---- TuneHoney Pro (Lemon Squeezy) ----
+  // ---- TuneHoney Pro (Polar, polar.sh/dashboard/nickar82) ----
   PRO: {
     PRICE_MONTHLY: "$1.99",
     PRICE_YEARLY: "$19.90",          // 10 x 1.99 = 2 months free
     PRICE_LIFETIME: "$39.99",        // one payment, Pro forever (set "" to hide this plan)
-    MONTHLY_URL: "",                 // Lemon Squeezy checkout link for the monthly plan
-    YEARLY_URL: "",                  // Lemon Squeezy checkout link for the yearly plan
-    LIFETIME_URL: "",                // Lemon Squeezy checkout link for the lifetime (single payment) product
-    STORE_ID: "",                    // your Lemon Squeezy store ID (number), stops keys from other stores
-    PRODUCT_IDS: [],                 // the TuneHoney Pro product IDs
-    LICENSE_API: "https://api.lemonsqueezy.com/v1/licenses"
+    MONTHLY_URL: "https://buy.polar.sh/polar_cl_AKBzyECCQZYWKDldDa8WWJljcMVRRBliqvTdD3FS7ys",   // Polar checkout link, monthly plan
+    YEARLY_URL: "https://buy.polar.sh/polar_cl_fMAn4FrMXVD9i5iB9FVFi4eXkIehymtq6Tv6B0aLLft",    // Polar checkout link, yearly plan
+    LIFETIME_URL: "https://buy.polar.sh/polar_cl_naXSjVoOlzXXdrPxjJf5aonn3n5fzC77uJRYX39anAz",  // Polar checkout link, lifetime (one payment)
+    POLAR_ORG: "9bf6cf5f-1a7b-48a4-8483-a93c405ffc34",   // Polar organization ID
+    POLAR_BENEFIT: "cc5d35a9-5b65-4172-b11e-1deb298f18b0"   // this site's "TuneHoney Pro key" benefit
   }
 };
 

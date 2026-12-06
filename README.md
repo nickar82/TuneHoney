@@ -18,7 +18,6 @@ Sister site of Flickhoney (movies), BingeHoney (TV series) and LevelHoney (video
 - `js/analytics.js`: Google Analytics, only after the visitor accepts (same file on every Honey site).
 - `tools/otd.mjs`: builds `data/otd.json` (On this day). `tools/seo-build.mjs`: one page per popular album + sitemap.
   `tools/newsletter.mjs`: the weekly email. All run from `.github/workflows`.
-- `worker/license-proxy.js`: optional Lemon Squeezy proxy for Pro license keys.
 
 ## Pro
-Everything is built and switched on by `PRO` in `js/config.js`: add the Lemon Squeezy checkout links and product IDs.
+Everything is switched on by `PRO` in `js/config.js`: Polar checkout links, organization ID and this site's license-key benefit ID (polar.sh/dashboard/nickar82).
