@@ -116,7 +116,15 @@ async function mb(path) {
   const wait = Math.max(0, mbLast + 1100 - Date.now()); mbLast = Date.now() + wait;
   if (wait) await new Promise(r => setTimeout(r, wait));
   const key = "mb:" + path; if (cache.has(key)) return cache.get(key);
-  const pr = fetch("https://musicbrainz.org/ws/2" + path + (path.includes("?") ? "&" : "?") + "fmt=json", { headers: { accept: "application/json" } }).then(r => { if (!r.ok) throw new Error("MB " + r.status); return r.json(); });
+  const url = "https://musicbrainz.org/ws/2" + path + (path.includes("?") ? "&" : "?") + "fmt=json";
+  const pr = (async () => {
+    for (let i = 0; i < 4; i++) { // MusicBrainz answers 503 when it's busy: wait a little and ask again
+      const r = await fetch(url);
+      if (r.ok) return r.json();
+      if (r.status !== 503 || i === 3) throw new Error("MB " + r.status);
+      await new Promise(res => setTimeout(res, 1600 * (i + 1)));
+    }
+  })();
   cache.set(key, pr); pr.catch(() => cache.delete(key)); return pr;
 }
 // Wikipedia: a short description for an album or artist
