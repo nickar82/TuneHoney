@@ -43,10 +43,10 @@ window.HONEY_SITE = {
   LIC_KEY: "tunehoney.pro.v1",           // and Pro
   AUTH: {
     FIREBASE: {                          // Firebase console → Project settings → Your apps → Web app → config
-      apiKey: "",
-      authDomain: "",
-      projectId: "",
-      appId: ""
+      apiKey: "AIzaSyAKQBXMHKN71hA2LLySJ44yhqYAC08-I60",
+      authDomain: "tunehoney.firebaseapp.com",
+      projectId: "tunehoney",
+      appId: "1:966366695886:web:c17127f0780fcb3ec31b9f"
     },
     PROVIDERS: ["google"]
   },

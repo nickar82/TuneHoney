@@ -714,3 +714,33 @@ body:has(.playerbar:not([hidden])) .foot{padding-bottom:110px}
 .slide .in{max-width:900px}
 .album-hero,.artist-hero{overflow:hidden}
 .tn>span{display:block}
+
+/* Top of the month */
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mchips{display:flex;gap:6px;flex-wrap:wrap}
+.mchip{background:transparent;border:1px solid rgba(255,255,255,.22);color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:.85rem;cursor:pointer}
+.mchip[aria-pressed="true"]{background:#ffd400;color:#111;border-color:#ffd400;font-weight:700}
+.rankno{position:absolute;left:6px;top:6px;z-index:2;min-width:30px;height:30px;padding:0 6px;border-radius:8px;background:#ffd400;color:#111;font-weight:800;display:grid;place-items:center;font-size:1rem;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.rankno.r1{background:#fff;font-size:1.1rem}
+.mmore{margin-top:10px}
+
+/* search: top result, songs, artists */
+.sres{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:18px;margin:6px 0 10px}
+@media (max-width:760px){.sres{grid-template-columns:1fr}}
+.topres{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:14px;border-radius:14px;background:rgba(255,255,255,.05);color:inherit;text-decoration:none;min-height:120px}
+a.topres:hover{background:rgba(255,255,255,.09)}
+.topres img{width:96px;height:96px;object-fit:cover;border-radius:8px}
+.topres img.round{border-radius:50%}
+.topres span{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.topres small{opacity:.65;text-transform:uppercase;font-size:.72rem;letter-spacing:.06em}
+.topres b{font-size:1.35rem;line-height:1.15}
+.topres em{font-style:normal;opacity:.8;font-size:.9rem}
+.topres em a{color:inherit}
+.topres .onlyplay{width:100%;margin:0}
+.gwide{grid-column:1/-1}
+.cast.wrapall{flex-wrap:wrap;overflow:visible}
+.subh .linkbtn{font-size:.8rem;margin-left:8px}
+.tlyr{font-size:.72rem;opacity:.55;color:inherit;text-decoration:none;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:1px 6px;margin-right:8px}
+.tlyr:hover{opacity:1;border-color:#ffd400;color:#ffd400}
+.tracks.compact .tlyr{display:none}
+.h2sm{font-size:1.05rem;margin-top:16px}

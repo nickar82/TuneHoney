@@ -246,6 +246,7 @@ function trackRows(tracks, opts = {}) {
     return h + `<li data-i="${i}"><button class="tplay" data-play="${i}" ${t.prev ? "" : "disabled"} aria-label="Play preview of ${esc(t.t)}">${ICON.play}</button>
       ${opts.num ? `<span class="tno">${t.no || i + 1}</span>` : opts.covers && t.p ? `<img class="tcov" src="${esc(IMG(t.p, 56))}" alt="" loading="lazy">` : ""}
       <span class="tn"><span>${esc(t.t)}${t.v ? ` <small class="tv">${esc(t.v)}</small>` : ""}${t.x ? ` <span class="ex sm" title="Explicit">E</span>` : ""}</span><small>${opts.noArtist ? "" : `<a href="#artist/${t.aid}">${esc(t.a)}</a>`}${opts.albums && t.alid ? `${opts.noArtist ? "" : " · "}<a href="#album/${t.alid}">${esc(t.al)}</a>` : ""}${t.feat ? ` · with ${esc(t.feat)}` : ""}</small></span>
+      <a class="tlyr" href="https://genius.com/search?q=${qs(t.a + " " + t.t)}" target="_blank" rel="noopener" title="Lyrics of ${esc(t.t)} on Genius">Lyrics</a>
       <span class="tt">${mmss(t.d)}</span>
       <button class="theart" data-heart="${i}" aria-pressed="${hearted(t.id)}" aria-label="Save song" title="Save to my songs">${ICON.heart}</button></li>`;
   }).join("")}</ol>`;
@@ -446,10 +447,10 @@ function newReleases(g = 0) {
 }
 
 /* ---------- browse and search ---------- */
-["#fGenre", "#fShow", "#fType"].forEach(s => $(s).onchange = () => browse(true));
+["#fGenre", "#fShow", "#fType", "#fFind"].forEach(s => $(s).onchange = () => browse(true));
 let bPage = 0, bBusy = false, bAgain = false;
 const PAGE = 30;
-function filters() { return { q: $("#q").value.trim(), g: $("#fGenre").value || "0", show: $("#fShow").value, type: $("#fType").value }; }
+function filters() { return { q: $("#q").value.trim(), g: $("#fGenre").value || "0", show: $("#fShow").value, type: $("#fType").value, find: $("#fFind")?.value || "all" }; }
 const typeOk = (m, t) => !t || (m.record_type || "album") === t;
 async function browse(reset) {
   if (bBusy) { if (reset) bAgain = true; return; }
@@ -459,28 +460,59 @@ async function browse(reset) {
   try {
     let items = [], total = 0, hasMore = false;
     if (f.q) {
-      const first = bPage === 0;
+      const first = bPage === 0, mode = f.find, nrm = x => String(x || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim(), qn = nrm(f.q);
+      if (first) { $("#searchPeople").innerHTML = ""; $("#searchSongs").innerHTML = ""; }
+      if (mode === "track") {
+        // songs only: full list, 30 a page
+        const tr = await dz("/search/track", { q: f.q, index: bPage * PAGE, limit: PAGE });
+        const songs = list(tr).map(t => trk(t)); total = tr.total || songs.length; hasMore = !!tr.next;
+        $("#browseTitle").textContent = "Songs";
+        if (first) $("#count").innerHTML = `<span>${fmtNum(total)}</span> songs for “${esc(f.q)}”`;
+        const html = songs.length ? `<div class="gwide">${trackRows(songs, { covers: true, albums: true })}</div>` : `<div class="empty">No songs found.</div>`;
+        if (reset) grid.innerHTML = html; else grid.insertAdjacentHTML("beforeend", html);
+        more.hidden = !hasMore || bPage >= 20; grid.style.minHeight = ""; bBusy = false; if (bAgain) { bAgain = false; browse(true); }
+        return;
+      }
+      if (mode === "artist") {
+        const ar = await dz("/search/artist", { q: f.q, index: bPage * PAGE, limit: PAGE });
+        const arts = list(ar); total = ar.total || arts.length; hasMore = !!ar.next;
+        $("#browseTitle").textContent = "Artists";
+        if (first) $("#count").innerHTML = `<span>${fmtNum(total)}</span> artists for “${esc(f.q)}”`;
+        const html = arts.length ? `<div class="gwide"><div class="cast speople wrapall">${arts.map(a => artistCard(a, `${fmtNum(a.nb_album)} albums · ${fmtNum(a.nb_fan)} fans`)).join("")}</div></div>` : `<div class="empty">No artists found.</div>`;
+        if (reset) grid.innerHTML = html; else grid.insertAdjacentHTML("beforeend", html);
+        more.hidden = !hasMore || bPage >= 20; grid.style.minHeight = ""; bBusy = false; if (bAgain) { bAgain = false; browse(true); }
+        return;
+      }
       const [al, ar, tr] = await Promise.all([dz("/search/album", { q: f.q, index: bPage * PAGE, limit: PAGE }),
-        first ? soft(dz("/search/artist", { q: f.q, limit: 8 })) : null, first ? soft(dz("/search/track", { q: f.q, limit: 8 })) : null]);
+        first && mode === "all" ? soft(dz("/search/artist", { q: f.q, limit: 8 })) : null, first && mode === "all" ? soft(dz("/search/track", { q: f.q, limit: 10 })) : null]);
       items = list(al); total = al.total || items.length; hasMore = !!al.next;
-      if (first) {
-        const norm = x => String(x || "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim(), qn = norm(f.q);
-        const artists = list(ar).filter(a => a.nb_fan > 50 || norm(a.name) === qn);
-        $("#searchPeople").innerHTML = artists.length ? `<div class="cast speople">${artists.slice(0, 8).map(a => artistCard(a, `${fmtNum(a.nb_album)} albums · ${fmtNum(a.nb_fan)} fans`)).join("")}</div>` : "";
-        const songs = list(tr).map(t => trk(t));
-        $("#searchSongs").innerHTML = songs.length ? `<h3 class="subh">Songs</h3>${trackRows(songs.slice(0, 6), { covers: true, albums: true, compact: true })}` : "";
-        // searching an artist's name also shows their albums first
-        const top = artists.find(a => norm(a.name) === qn) || (artists[0] && qn.length > 3 && norm(artists[0].name).includes(qn) ? artists[0] : null);
-        if (top) {
-          const byArtist = list(await soft(dz(`/artist/${top.id}/albums`, { limit: 24 }))).map(x => Object.assign({ artist: { id: top.id, name: top.name } }, x));
+      if (first && mode === "all") {
+        const artists = list(ar).filter(a => a.nb_fan > 50 || nrm(a.name) === qn), tracks = list(tr), albums = items;
+        // the best match, whatever kind it is: an exact name wins (artist, then song, then album);
+        // otherwise the most popular of the first song and the first artist
+        const exA = artists.find(a => nrm(a.name) === qn), exT = tracks.find(t => nrm(t.title_short || t.title) === qn), exL = albums.find(x => nrm(x.title.replace(/\s*[\(\[].*$/, "")) === qn);
+        let top = exA && (!exT || exA.nb_fan > 20000 || nrm(exT.artist?.name) === qn) ? { k: "artist", v: exA }
+          : exT ? { k: "song", v: exT } : exL ? { k: "album", v: exL }
+          : tracks[0] && (!artists[0] || (tracks[0].rank || 0) > 300000) ? { k: "song", v: tracks[0] } : artists[0] ? { k: "artist", v: artists[0] } : albums[0] ? { k: "album", v: albums[0] } : null;
+        const topHtml = !top ? "" : top.k === "artist"
+          ? `<a class="topres" href="#artist/${top.v.id}"><img class="round" src="${esc(apic(top.v, 250))}" alt=""><span><small>Artist</small><b>${esc(top.v.name)}</b><em>${fmtNum(top.v.nb_album)} albums · ${fmtNum(top.v.nb_fan)} fans</em></span></a>`
+          : top.k === "album"
+          ? `<a class="topres" href="#album/${top.v.id}"><img src="${esc(IMG(top.v.md5_image, 250))}" alt=""><span><small>Album</small><b>${esc(top.v.title)}</b><em>${esc(top.v.artist?.name || "")}</em></span></a>`
+          : `<div class="topres song"><img src="${esc(IMG(top.v.album?.md5_image, 250))}" alt=""><span><small>Song</small><b>${esc(top.v.title_short || top.v.title)}</b><em><a href="#artist/${top.v.artist?.id}">${esc(top.v.artist?.name || "")}</a> · <a href="#album/${top.v.album?.id}">${esc(top.v.album?.title || "")}</a></em></span>${trackRows([trk(top.v)], { compact: true, noArtist: true }).replace('<ol class="tracks compact"', '<ol class="tracks compact onlyplay"')}</div>`;
+        const songs = tracks.map(t => trk(t));
+        $("#searchSongs").innerHTML = `<div class="sres">${topHtml ? `<div><h3 class="subh">Top result</h3>${topHtml}</div>` : ""}${songs.length ? `<div><h3 class="subh">Songs <button class="linkbtn" data-find="track">See all</button></h3>${trackRows(songs.slice(0, 5), { covers: true, albums: true, compact: true })}</div>` : ""}</div>`;
+        $("#searchPeople").innerHTML = artists.length ? `<h3 class="subh">Artists <button class="linkbtn" data-find="artist">See all</button></h3><div class="cast speople">${artists.slice(0, 8).map(a => artistCard(a, `${fmtNum(a.nb_album)} albums · ${fmtNum(a.nb_fan)} fans`)).join("")}</div>` : "";
+        // when the top result is an artist, their own albums come first
+        if (top?.k === "artist") {
+          const byArtist = list(await soft(dz(`/artist/${top.v.id}/albums`, { limit: 24 }))).map(x => Object.assign({ artist: { id: top.v.id, name: top.v.name } }, x));
           const ids = new Set(byArtist.map(x => x.id));
           items = [...byArtist.filter(x => x.record_type === "album"), ...items.filter(x => !ids.has(x.id))];
-          $("#browseTitle").textContent = top.name;
-          $("#count").innerHTML = `Albums by ${esc(top.name)} (<a class="linkbtn" href="#artist/${top.id}">artist page</a>) · plus <span>${fmtNum(total)}</span> albums matching “${esc(f.q)}”`;
-        } else {
-          $("#browseTitle").textContent = "Search results";
-          $("#count").innerHTML = `<span>${fmtNum(total)}</span> albums for “${esc(f.q)}”`;
         }
+        $("#browseTitle").textContent = "Search results";
+        $("#count").innerHTML = `Albums: <span>${fmtNum(total)}</span> for “${esc(f.q)}” <button class="linkbtn" data-find="album">albums only</button>`;
+      } else if (first) {
+        $("#browseTitle").textContent = "Albums";
+        $("#count").innerHTML = `<span>${fmtNum(total)}</span> albums for “${esc(f.q)}”`;
       }
     } else {
       $("#searchPeople").innerHTML = ""; $("#searchSongs").innerHTML = "";
@@ -502,6 +534,7 @@ async function browse(reset) {
   if (bAgain) { bAgain = false; browse(true); }
 }
 $("#loadMore").onclick = () => { bPage++; browse(false); };
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-find]"); if (!b || !$("#fFind")) return; $("#fFind").value = b.dataset.find; browse(true); $("#browse").scrollIntoView({ behavior: "smooth" }); });
 let qT, qScrolled = false;
 $("#q").oninput = () => {
   clearTimeout(qT);
@@ -660,6 +693,11 @@ function listenLinks(q, dzUrl) {
     ["Deezer", dzUrl || `https://www.deezer.com/search/${qs(q)}`, "#a238ff"], ["Tidal", `https://listen.tidal.com/search?q=${qs(q)}`, "#111"], ["Amazon Music", `https://music.amazon.com/search/${qs(q)}`, "#25d1da"], ["SoundCloud", `https://soundcloud.com/search?q=${qs(q)}`, "#ff5500"]];
   return `<div class="provs">${L.map(([n, u, c]) => `<a class="prov" href="${esc(u)}" target="_blank" rel="noopener"><span class="sico" style="--sc:${c}">${esc(n[0])}</span>${esc(n)}</a>`).join("")}</div>`;
 }
+// lyrics are licensed, so TuneHoney links to the sites that have the rights instead of copying them
+function lyricsLinks(q) {
+  const L = [["Genius", `https://genius.com/search?q=${qs(q)}`, "#ffff64"], ["Musixmatch", `https://www.musixmatch.com/search?query=${qs(q)}`, "#ff6050"]];
+  return `<div class="provs">${L.map(([n, u, c]) => `<a class="prov sm" href="${esc(u)}" target="_blank" rel="noopener"><span class="sico" style="--sc:${c};color:#111">${esc(n[0])}</span>${esc(n)}</a>`).join("")}</div>`;
+}
 function buyLinks(q) {
   const L = [["Bandcamp", `https://bandcamp.com/search?q=${qs(q)}`, "#1da0c3"], ["Discogs (vinyl, CD, cassette)", `https://www.discogs.com/search/?q=${qs(q)}&type=all`, "#333"], ["Amazon", `https://www.amazon.com/s?k=${qs(q + " vinyl")}`, "#ff9900"], ["eBay", `https://www.ebay.com/sch/i.html?_nkw=${qs(q + " vinyl")}`, "#0064d2"]];
   return `<div class="provs">${L.map(([n, u, c]) => `<a class="prov sm" href="${esc(u)}" target="_blank" rel="noopener"><span class="sico" style="--sc:${c}">${esc(n[0])}</span>${esc(n)}</a>`).join("")}</div>`;
@@ -706,7 +744,7 @@ async function showAlbum(id) {
     <p class="small">30-second previews from Deezer. Press the heart to save a song.</p></section>
 
   <section class="sec two">
-    <div><h2>Listen</h2>${listenLinks(q, m.link)}</div>
+    <div><h2>Listen</h2>${listenLinks(q, m.link)}<h2 class="h2sm">Lyrics</h2>${lyricsLinks(q)}</div>
     <div><h2>Buy</h2>${buyLinks(q)}<p class="small">Buttons open each store's search for this album.</p></div>
   </section>
 
@@ -1391,6 +1429,31 @@ function ownTools() {
 const otdKey = () => { const d = new Date(); return `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const yearsAgo = x => THIS_YEAR - +String(x.release_date || "").slice(0, 4);
 const ago = n => n === 1 ? "1 year ago" : `${n} years ago`;
+const MONTHLY_RENDER = (items, live) => {
+  const songs = items.slice(0, 50).map(e => trk(e.item)), box = $("#mRow");
+  box.className = "mtracks";
+  box.innerHTML = trackRows(songs.slice(0, 20), { num: true, covers: false, albums: true }) + (songs.length > 20 ? `<button class="btn ghost mmore" id="mAll">Show all ${songs.length}</button>` : "");
+  const b = $("#mAll"); if (b) b.onclick = () => { box.innerHTML = trackRows(songs, { num: true, albums: true }); };
+};
+/* ---------- Top of the month (data/charts, built daily by tools/charts.mjs) ---------- */
+const monthName = m => new Date(m + "-15T12:00:00Z").toLocaleString("en", { month: "long", year: "numeric", timeZone: "UTC" });
+async function loadMonthly(pick) {
+  const sec = $("#monthly"); if (!sec) return;
+  try {
+    const idx = await fetch("data/charts/index.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null);
+    const months = (idx?.months || []).slice(0, 6); if (!months.length) return;
+    const m = pick || months[0], c = await fetch(`data/charts/${m}.json`, { cache: "no-cache" }).then(r => r.json());
+    const items = c.items || []; if (!items.length) return;
+    const live = m === months[0] && m === new Date().toISOString().slice(0, 7);
+    $("#mMonths").innerHTML = months.map(x => `<button class="mchip" data-month="${x}" aria-pressed="${x === m}">${x === months[0] && live ? "This month" : esc(monthName(x).split(" ")[0])}</button>`).join("");
+    $("#mTitle").textContent = `Top of ${monthName(m)}`;
+    $("#mLead").textContent = live ? `The most popular right now, added up over ${c.days.length === 1 ? "today so far" : `the ${c.days.length} days of the month so far`}. Updated every day.` : `The most popular over the whole month (${c.days.length} days).`;
+    MONTHLY_RENDER(items, live);
+    sec.hidden = false;
+  } catch (e) { console.warn("monthly", e); }
+}
+document.addEventListener("click", e => { const b = e.target.closest?.("[data-month]"); if (b) loadMonthly(b.dataset.month); });
+
 async function loadOTD() {
   const sec = $("#otd"); if (!sec) return;
   try {
@@ -1452,7 +1515,7 @@ async function start() {
   if (!GENRES.length) GENRES = GENRE_LIST.map(([id, name]) => ({ id, name }));
   const showGenres = () => { const v = $("#fGenre").value; $("#fGenre").innerHTML = `<option value="0">All</option>` + GENRES.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join(""); $("#fGenre").value = v || "0"; loadGenreChips(); renderAdv(); };
   showGenres();
-  loadHero(); spin(); loadOTD(); loadMood(); browse(true);
+  loadHero(); spin(); loadOTD(); loadMonthly(); loadMood(); browse(true);
   if (!started) { started = true; route(); }
   dz("/genre").then(d => { const g = list(d).filter(x => x.id !== 0).map(x => ({ id: x.id, name: x.name, md5: x.picture_medium })); if (g.length) { GENRES = g; showGenres(); } }).catch(() => {});
 }
