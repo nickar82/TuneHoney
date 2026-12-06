@@ -53,8 +53,9 @@ window.HONEY_SITE = {
   },
   // Weekly newsletter (Brevo) for signed-in people who tick the box in their account window.
   NEWS: {
-    FORM_URL: "",
-    LIST_ID: 0,
+    FORM_URL: "https://36685711.sibforms.com/serve/MUIFACB1QpiJdFL19p4LCI2SuSYag7eaTg0nJ9Fc5QRZdmpcwlVp1GP_DSyOfDyCq-Sr0A0mLhMb05xnRychDbBuAoFze6Ol37Dim2Kq-qOY3M9EJkpdTm7UYWFO9kKCa_XrmD6SGYUm8Cu7XxOcysPm8iFWZGYO-y80oxgJh72IlS-joXjwP9N2IRn1QcSdkf8SveNjYnNtZ4qFXw",
+    LIST_ID: 6,
+    CONFIRM: false,                      // true once double opt-in is on in Brevo
     SENDER_EMAIL: "news@tunehoney.com",
     SENDER_NAME: "TuneHoney",
     LABEL: "Email me the weekly TuneHoney newsletter"
