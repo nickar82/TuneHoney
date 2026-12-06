@@ -52,8 +52,12 @@ async function sections() {
   if (S.api === "deezer") {
     const cover = m => m ? `https://e-cdns-images.dzcdn.net/images/cover/${m}/500x500-000000-80-0-0.jpg` : "";
     const al = x => ({ id: x.id, t: x.title, y: (x.release_date || "").slice(0, 4), img: cover(x.md5_image), r: x.artist?.name || "", star: false });
-    const top = uniq(((await deezer("/chart/0/albums", { limit: 30 })).data || []).map(al)).slice(0, 6);
-    const fresh = uniq(((await deezer("/editorial/0/releases", { limit: 30 })).data || []).map(al)).slice(0, 6);
+    const chartTracks = (await deezer("/chart/0/tracks", { limit: 100 })).data || [];
+    const top = uniq([...((await deezer("/chart/0/albums", { limit: 30 })).data || []), ...chartTracks.map(t => Object.assign({ artist: t.artist }, t.album))].map(al)).slice(0, 6);
+    // new this week: the latest releases from the artists in the charts
+    const since = ymd(new Date(Date.now() - 10 * 864e5)), artists = [...new Map(chartTracks.map(t => [t.artist.id, t.artist])).values()].slice(0, 40), recent = [];
+    for (const a of artists) { try { ((await deezer(`/artist/${a.id}/albums`, { limit: 6 })).data || []).forEach(x => { if (x.release_date >= since && x.release_date <= ymd(new Date())) recent.push(Object.assign({ artist: a }, x)); }); } catch {} await new Promise(r => setTimeout(r, 150)); }
+    const fresh = uniq(recent.sort((a, b) => b.release_date.localeCompare(a.release_date)).map(al)).slice(0, 6);
     let classic = [];
     try { const o = JSON.parse(fs.readFileSync(path.join(ROOT, "data/otd.json"), "utf8")); classic = uniq(Object.values(o.days || {}).flat().sort((a, b) => b.pop - a.pop).map(al)).slice(0, 3); } catch {}
     return [["Top of the charts", top], ["New this week", fresh], ["Classic albums with a birthday this week", classic]];

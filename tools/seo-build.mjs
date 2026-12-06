@@ -35,8 +35,8 @@ async function dz(p, q = {}, tries = 5) {
 const genres = ((await dz("/genre")).data || []).map(g => g.id);
 const ids = new Map();
 for (const g of genres) {
-  for (const p of [`/chart/${g}/albums`, `/editorial/${g}/releases`]) {
-    try { const d = await dz(p, { limit: 100 }); (d.data || []).forEach(a => { if (!ids.has(a.id)) ids.set(a.id, a); }); } catch (e) { console.warn(String(e.message)); }
+  for (const p of [`/chart/${g}/albums`, `/chart/${g}/tracks`]) {
+    try { const d = await dz(p, { limit: 100 }); (d.data || []).forEach(x => { const a = x.type === "track" ? x.album : x; if (a && a.id && !ids.has(a.id)) ids.set(a.id, a); }); } catch (e) { console.warn(String(e.message)); }
   }
   if (ids.size >= LIMIT * 1.2) break;
 }

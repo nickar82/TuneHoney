@@ -709,3 +709,6 @@ body.compact .grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
 body:has(.playerbar:not([hidden])) .foot{padding-bottom:110px}
 @media(max-width:560px){.pbb#pbPrev{display:none}.playerbar{gap:8px}}
 .mhero .overview p{max-width:72ch}
+.slide h1.long,.mhero h1.long{font-size:clamp(30px,4.2vw,54px)}
+.slide h1.xlong,.mhero h1.xlong{font-size:clamp(24px,3vw,40px)}
+.slide .in{max-width:900px}

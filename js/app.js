@@ -318,7 +318,7 @@ async function loadHero() {
     const d = await dz("/chart/0/albums", { limit: 10 });
     const items = list(d).filter(m => m.md5_image).slice(0, 8);
     items.forEach(remember);
-    rail.innerHTML = items.map((m, i) => `<a class="slide" href="#album/${m.id}"><img class="blurbg" src="${esc(IMG(m.md5_image, 1000))}" alt="" ${i ? 'loading="lazy"' : ""}><div class="in"><img src="${esc(IMG(m.md5_image, 500))}" alt=""><div><div class="rank">#${i + 1} on the charts</div><h1>${esc(m.title)}</h1><div class="facts">${[m.artist?.name, TYPE[m.record_type] || "", m.explicit_lyrics ? "Explicit" : ""].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}</div><p class="hcta">${ICON.play} Open to hear the songs</p></div></div></a>`).join("");
+    rail.innerHTML = items.map((m, i) => `<a class="slide" href="#album/${m.id}"><img class="blurbg" src="${esc(IMG(m.md5_image, 1000))}" alt="" ${i ? 'loading="lazy"' : ""}><div class="in"><img src="${esc(IMG(m.md5_image, 500))}" alt=""><div><div class="rank">#${i + 1} on the charts</div><h1 class="${m.title.length > 34 ? "xlong" : m.title.length > 18 ? "long" : ""}">${esc(m.title)}</h1><div class="facts">${[m.artist?.name, TYPE[m.record_type] || "", m.explicit_lyrics ? "Explicit" : ""].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}</div><p class="hcta">${ICON.play} Open to hear the songs</p></div></div></a>`).join("");
   } catch (e) { rail.innerHTML = `<div class="slide"><div class="in solo"><div><h1>TuneHoney</h1><p>Couldn't load the charts right now.</p></div></div></div>`; }
   const step = d => { const w = rail.clientWidth, i = Math.round(rail.scrollLeft / w), n = rail.children.length; rail.scrollTo({ left: ((i + d + n) % n) * w, behavior: "smooth" }); };
   $("#heroPrev").onclick = () => step(-1);
@@ -375,9 +375,8 @@ async function spin() {
       m = pool[rnd(pool.length)];
     } else {
       const g = GENRES.length ? (Math.random() < .5 ? 0 : GENRES[rnd(GENRES.length)].id) : 0;
-      let d = await dz(src === "new" ? `/editorial/${g}/releases` : `/chart/${g}/albums`, { limit: 100 });
-      if (!list(d).length) d = await dz("/chart/0/albums", { limit: 100 });
-      const pool = list(d);
+      let pool = await (src === "new" ? newReleases(g) : topAlbums(g));
+      if (!pool.length) pool = await topAlbums(0);
       if (!pool.length) throw { msg: "Nothing found. Spin again." };
       m = pool[rnd(pool.length)];
     }
@@ -398,8 +397,8 @@ async function loadMood() {
   $("#moods").innerHTML = MOODS.map((m, i) => `<button class="chip" data-mood="${i}" aria-pressed="${i === mood}">${m.n}</button>`).join("");
   const row = $("#moodRow"); row.innerHTML = skeletons(6);
   try {
-    const ds = await Promise.all(MOODS[mood].g.map(g => soft(dz(`/chart/${g}/albums`, { limit: 40 }))));
-    const seen = new Set(), all = shuffle(ds.flatMap(list)).filter(m => !seen.has(m.id) && seen.add(m.id));
+    const ds = await Promise.all(MOODS[mood].g.map(g => topAlbums(g).catch(() => [])));
+    const seen = new Set(), all = shuffle(ds.flat()).filter(m => !seen.has(m.id) && seen.add(m.id));
     row.innerHTML = all.slice(0, 14).map(m => card(m)).join("") || `<div class="empty">Nothing here right now.</div>`;
   } catch (e) { row.innerHTML = errBox(e); }
 }
@@ -409,6 +408,30 @@ function loadGenreChips() {
   $("#genreChips").innerHTML = GENRES.map(g => `<button class="gchip" data-genre="${g.id}">${g.md5 ? `<img src="${esc(IMG(g.md5, 120, "misc"))}" alt="" loading="lazy">` : ""}<span>${esc(g.name)}</span></button>`).join("");
 }
 $("#genreChips").onclick = e => { const b = e.target.closest("[data-genre]"); if (b) { $("#fGenre").value = b.dataset.genre; $("#q").value = ""; browse(true); $("#browse").scrollIntoView(); } };
+
+/* ---------- album pools: Deezer's album charts are short, so they're filled out with the albums of the top 100 songs ---------- */
+const POOLS = new Map();
+function topAlbums(g = 0) {
+  const k = "top" + g; if (POOLS.has(k)) return POOLS.get(k);
+  const pr = Promise.all([soft(dz(`/chart/${g}/albums`, { limit: 100 })), soft(dz(`/chart/${g}/tracks`, { limit: 100 }))]).then(([a, t]) => {
+    const seen = new Set(), out = [];
+    for (const x of list(a)) if (!seen.has(x.id)) { seen.add(x.id); out.push(x); }
+    for (const tr of list(t)) { const al = tr.album; if (al && al.id && !seen.has(al.id) && al.md5_image) { seen.add(al.id); out.push(Object.assign({ artist: tr.artist, explicit_lyrics: tr.explicit_lyrics }, al)); } }
+    return out;
+  });
+  POOLS.set(k, pr); pr.catch(() => POOLS.delete(k)); return pr;
+}
+// new releases: the latest albums, EPs and singles from the artists in the charts
+function newReleases(g = 0) {
+  const k = "new" + g; if (POOLS.has(k)) return POOLS.get(k);
+  const pr = soft(dz(`/chart/${g}/tracks`, { limit: 100 })).then(async t => {
+    const artists = [...new Map(list(t).map(tr => [tr.artist.id, tr.artist])).values()].slice(0, 40);
+    const res = await Promise.all(artists.map(a => soft(dz(`/artist/${a.id}/albums`, { limit: 8 })).then(d => list(d).map(x => Object.assign({ artist: { id: a.id, name: a.name } }, x)))));
+    const since = daysAgo(75), today = todayStr(), seen = new Set();
+    return res.flat().filter(x => x.release_date && x.release_date >= since && x.release_date <= today && !seen.has(x.id) && seen.add(x.id)).sort((a, b) => b.release_date.localeCompare(a.release_date));
+  });
+  POOLS.set(k, pr); pr.catch(() => POOLS.delete(k)); return pr;
+}
 
 /* ---------- browse and search ---------- */
 ["#fGenre", "#fShow", "#fType"].forEach(s => $(s).onchange = () => browse(true));
@@ -449,12 +472,11 @@ async function browse(reset) {
       }
     } else {
       $("#searchPeople").innerHTML = ""; $("#searchSongs").innerHTML = "";
-      const path = f.show === "new" ? `/editorial/${f.g}/releases` : `/chart/${f.g}/albums`;
-      const d = await dz(path, { index: bPage * PAGE, limit: PAGE });
-      items = list(d); total = d.total || items.length; hasMore = items.length === PAGE && (bPage + 1) * PAGE < (d.total || 300);
+      const all = await (f.show === "new" ? newReleases(f.g) : topAlbums(f.g));
+      items = all.slice(bPage * PAGE, (bPage + 1) * PAGE); total = all.length; hasMore = (bPage + 1) * PAGE < all.length;
       const gn = f.g !== "0" ? gName(f.g) + " " : "";
       $("#browseTitle").textContent = f.show === "new" ? `New ${gn}releases` : `Top ${gn}albums`;
-      $("#count").innerHTML = f.show === "new" ? `The latest ${esc(gn.trim() || "")} releases picked by Deezer's editors` : `The most played ${esc(gn.trim() || "")} albums right now`;
+      $("#count").innerHTML = f.show === "new" ? `<span>${fmtNum(total)}</span> new releases from the artists in the ${esc(gn.trim() ? gn.trim() + " " : "")}charts, newest first` : `<span>${fmtNum(total)}</span> of the most played ${esc(gn.trim() ? gn.trim() + " " : "")}albums right now`;
     }
     const shown = advClient(items.filter(m => typeOk(m, f.type)));
     const html = shown.map((m, i) => card(m) + ((i + 1) % 12 === 0 ? `<div class="adtile" data-ad="grid"></div>` : "")).join("");
@@ -653,7 +675,7 @@ async function showAlbum(id) {
       <div>
         <a class="back" href="#">‹ Back to all music</a>
         <p class="kind">${esc(TYPE[m.record_type] || "Album")}</p>
-        <h1>${esc(ttl)}</h1>
+        <h1 class="${ttl.length > 40 ? "xlong" : ttl.length > 22 ? "long" : ""}">${esc(ttl)}</h1>
         <p class="byline">by <a href="#artist/${art.id}"><b>${esc(art.name)}</b></a>${others.length ? ` <span class="mut">with ${others.slice(0, 3).map(c => `<a href="#artist/${c.id}">${esc(c.name)}</a>`).join(", ")}</span>` : ""}</p>
         <div class="facts">${[m.release_date ? (m.release_date > todayStr() ? "Coming " : "") + longDate(m.release_date) : "", `${m.nb_tracks} ${m.nb_tracks === 1 ? "song" : "songs"}`, m.duration ? hm(m.duration) : "", m.label, m.explicit_lyrics ? "Explicit" : ""].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join("")}<span id="origYear" hidden></span></div>
         <div class="tags">${list(m.genres).map(g => `<a class="tag" href="#" data-genre-go="${g.id}">${esc(g.name)}</a>`).join("")}</div>
