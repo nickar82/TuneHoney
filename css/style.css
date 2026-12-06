@@ -745,3 +745,6 @@ a.topres:hover{background:rgba(255,255,255,.09)}
 .tracks.compact .tlyr{display:none}
 .h2sm{font-size:1.05rem;margin-top:16px}
 .gwide .tracks{max-height:none;overflow:visible}
+/* hero: line the poster and title up with the page content (1280px column) instead of the screen edge */
+.slide .in{box-sizing:border-box;width:100%;max-width:none;grid-template-columns:auto minmax(0,620px);padding-left:max(clamp(64px,6vw,96px),calc((100% - 1280px)/2));padding-right:max(clamp(64px,6vw,96px),calc((100% - 1280px)/2))}
+@media(max-width:700px){.slide .in{grid-template-columns:1fr;padding-left:56px;padding-right:56px}}
