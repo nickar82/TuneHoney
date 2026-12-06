@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://tunehoney.com/sitemap.xml
