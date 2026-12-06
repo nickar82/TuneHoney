@@ -37,7 +37,7 @@ window.TUNEHONEY_CONFIG = {
 // Leave apiKey empty and the Sign in button stays hidden.
 window.HONEY_SITE = {
   OWNERS: ["3b2be53a9e6e30ea2503122f492b3c54ef5cd0a1285cd491bd7096efbeb0d52f"],   // site owner: Pro on every device once signed in (SHA-256 of "google.com:<Google account ID>")
-  GA_ID: "",                             // Google Analytics 4 measurement ID (G-XXXXXXXXXX); empty = off. Only loads after the visitor accepts.
+  GA_ID: "G-NPJK6WQDYT",                           // Google Analytics 4 measurement ID (G-XXXXXXXXXX); empty = off. Only loads after the visitor accepts.
   ID: "tunehoney",
   NAME: "TuneHoney",
   DB_KEY: "tunehoney.db.v1",             // what gets synced: lists, songs, diary, ratings, settings
