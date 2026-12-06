@@ -1,0 +1,61 @@
+// TuneHoney settings (music sister site of Flickhoney, BingeHoney and LevelHoney).
+// Music data comes from Deezer, which needs no key.
+
+window.TUNEHONEY_CONFIG = {
+  FLICKHONEY_URL: "https://flickhoney.com",   // "Movies" link
+  BINGEHONEY_URL: "https://bingehoney.com",   // "Series" link
+  LEVELHONEY_URL: "https://levelhoney.com",   // "Games" link
+
+  // ---- Ads (Google AdSense) ----
+  // Until ad units exist, the ad spaces show a small "Go Pro" banner instead. Pro members never see ads.
+  ADS: {
+    CLIENT: "ca-pub-9998734808633197",
+    SLOTS: {               // ad unit IDs from AdSense > Ads > By ad unit
+      home: "",            // wide banner under Discover
+      grid: "",            // in-feed ad between albums
+      movie: "",           // on each album and artist page
+      footer: ""           // above the footer
+    }
+  },
+
+  // ---- TuneHoney Pro (Lemon Squeezy) ----
+  PRO: {
+    PRICE_MONTHLY: "$1.99",
+    PRICE_YEARLY: "$19.90",          // 10 x 1.99 = 2 months free
+    PRICE_LIFETIME: "$39.99",        // one payment, Pro forever (set "" to hide this plan)
+    MONTHLY_URL: "",                 // Lemon Squeezy checkout link for the monthly plan
+    YEARLY_URL: "",                  // Lemon Squeezy checkout link for the yearly plan
+    LIFETIME_URL: "",                // Lemon Squeezy checkout link for the lifetime (single payment) product
+    STORE_ID: "",                    // your Lemon Squeezy store ID (number), stops keys from other stores
+    PRODUCT_IDS: [],                 // the TuneHoney Pro product IDs
+    LICENSE_API: "https://api.lemonsqueezy.com/v1/licenses"
+  }
+};
+
+// ---- Sign in, analytics and newsletter (shared code in js/account.js and js/analytics.js) ----
+// TuneHoney has its OWN Firebase project, so its accounts are separate from the other sites.
+// Leave apiKey empty and the Sign in button stays hidden.
+window.HONEY_SITE = {
+  GA_ID: "",                             // Google Analytics 4 measurement ID (G-XXXXXXXXXX); empty = off. Only loads after the visitor accepts.
+  ID: "tunehoney",
+  NAME: "TuneHoney",
+  DB_KEY: "tunehoney.db.v1",             // what gets synced: lists, songs, diary, ratings, settings
+  LIC_KEY: "tunehoney.pro.v1",           // and Pro
+  AUTH: {
+    FIREBASE: {                          // Firebase console → Project settings → Your apps → Web app → config
+      apiKey: "",
+      authDomain: "",
+      projectId: "",
+      appId: ""
+    },
+    PROVIDERS: ["google"]
+  },
+  // Weekly newsletter (Brevo) for signed-in people who tick the box in their account window.
+  NEWS: {
+    FORM_URL: "",
+    LIST_ID: 0,
+    SENDER_EMAIL: "news@tunehoney.com",
+    SENDER_NAME: "TuneHoney",
+    LABEL: "Email me the weekly TuneHoney newsletter"
+  }
+};
