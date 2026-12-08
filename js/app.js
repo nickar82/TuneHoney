@@ -753,6 +753,8 @@ async function showAlbum(id) {
 
   <section class="sec"><h2>Ratings &amp; reviews</h2><div class="scores">${albumScores(m, q)}</div></section>
 
+  <section class="sec" id="discuss" data-key="album:${m.id}" data-title="${esc(m.title)}"></section>
+
   <section class="sec" id="credits" ${others.length ? "" : "hidden"}><h2>Artists on this album</h2><div class="cast">${[art, ...others].map(c => artistCard(c, c.role === "Main" || c.id === art.id ? "Main artist" : "Featured")).join("")}</div></section>
 
   <section class="sec" id="moreSec" hidden><h2>More from ${esc(art.name)}</h2><div class="row" id="moreRow"></div></section>
@@ -845,6 +847,8 @@ async function showArtist(id) {
   <div class="sec"><div class="adband" data-ad="movie"></div></div>
   <section class="sec"><div class="dischead"><h2>Discography</h2><div class="chips" id="discChips"></div></div><div class="grid" id="discGrid">${skeletons(8)}</div></section>
   <section class="sec" id="simSec" hidden><h2>Fans also like</h2><div class="cast" id="simRow"></div></section>
+
+  <section class="sec" id="discuss" data-key="artist:${a.id}" data-title="${esc(a.name)}"></section>
   <div class="pad"></div>`;
   $("#shareBtn").onclick = () => share(`${a.name} on TuneHoney`);
   fillAds();
